@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Singverein – Noten &amp; Anfangstöne</title>
+  <!-- Supabase JS Bibliothek -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.2rem;
+    }
+
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 1rem;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 1.1rem;
+      margin-bottom: 1rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      border: 1px solid var(--border);
+    }
+
+    input[type="text"],
+    input[type="email"],
+    input[type="password"],
+    input[type="file"] {
+      width: 100%;
+      padding: 0.7rem;
+      margin: 0.35rem 0 0.85rem 0;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 1rem;
+      background: #fff;
+    }
+
+    label {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 0.7rem 1rem;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+    }
+
+    button:hover { background: var(--primary-hover); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .btn-outline {
+      background: rgba(255,255,255,0.18);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.4);
+      padding: 0.45rem 0.8rem;
+      font-size: 0.85rem;
+    }
+
+    .btn-outline:hover { background: rgba(255,255,255,0.28); }
+
+    .btn-pdf {
+      text-decoration: none;
+      background: #0f172a;
+      color: #fff;
+      padding: 0.6rem 0.95rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      display: inline-block;
+    }
+
+    .btn-pdf:hover { background: #334155; }
+
+    .btn-delete {
+      background: transparent;
+      color: var(--danger);
+      border: 1px solid #fecaca;
+      padding: 0.45rem 0.75rem;
+      font-size: 0.85rem;
+    }
+
+    .btn-delete:hover {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    .hidden { display: none !important; }
+
+    .search-box {
+      position: relative;
+      margin-bottom: 1rem;
+    }
+
+    .search-box input {
+      margin: 0;
+      padding-left: 1rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+
+    .song-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .song-title {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .song-meta {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 0.75rem;
+    }
+
+    .badge {
+      display: inline-block;
+      background: #e0e7ff;
+      color: #1e40af;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    audio {
+      width: 100%;
+      margin: 0.5rem 0 0.85rem 0;
+      height: 40px;
+    }
+
+    .song-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+    }
+
+    details.admin-panel {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 12px;
+      padding: 0.9rem 1rem;
+      margin-bottom: 1.2rem;
+    }
+
+    details.admin-panel summary {
+      font-weight: 700;
+      color: #1e3a8a;
+      cursor: pointer;
+      list-style: none;
+    }
+
+    details.admin-panel summary::-webkit-details-marker { display: none; }
+
+    .status-msg {
+      margin-top: 0.6rem;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+
+    .error { color: var(--danger); }
+    .success { color: #15803d; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🎶 Singverein Notenarchiv</h1>
+    <button id="logout-btn" class="btn-outline hidden">Abmelden</button>
+  </header>
+
+  <div class="container">
+
+    <!-- 1. LOGIN-BEREICH -->
+    <div id="login-section" class="card">
+      <h2 style="margin-top:0;">Mitglieder-Login</h2>
+      <p style="color:var(--muted); font-size:0.92rem;">Bitte melde dich mit den Vereins-Zugangsdaten an, um Noten und Anfangstöne abzurufen.</p>
+      <form id="login-form">
+        <label for="email">E-Mail</label>
+        <input type="email" id="email" placeholder="saenger@unser-chor.de" required />
+
+        <label for="password">Passwort</label>
+        <input type="password" id="password" placeholder="••••••••" required />
+
+        <button type="submit" style="width:100%;">Anmelden</button>
+        <div id="login-error" class="status-msg error"></div>
+      </form>
+    </div>
+
+    <!-- 2. APP-BEREICH (NACH LOGIN) -->
+    <div id="app-section" class="hidden">
+
+      <!-- ADMIN-BEREICH: NEUES LIED HINZUFÜGEN -->
+      <details id="admin-section" class="admin-panel hidden">
+        <summary>➕ Neues Lied hinzufügen (Admin)</summary>
+        <form id="add-song-form" style="margin-top:1rem;">
+          <label for="titel">Liedtitel *</label>
+          <input type="text" id="titel" placeholder="z. B. Die Gedanken sind frei" required />
+
+          <label for="komponist">Komponist / Bearbeiter</label>
+          <input type="text" id="komponist" placeholder="z. B. Volksweise / Satz: M. Mustermann" />
+
+          <label for="kategorie">Kategorie / Programm</label>
+          <input type="text" id="kategorie" placeholder="z. B. Sommerkonzert, Volkslied, Kirchenmusik" />
+
+          <label for="pdf-file">Noten als PDF</label>
+          <input type="file" id="pdf-file" accept="application/pdf" />
+
+          <label for="mp3-file">Anfangstöne als MP3</label>
+          <input type="file" id="mp3-file" accept="audio/mpeg,audio/mp3,audio/*" />
+
+          <button type="submit" id="save-song-btn" style="width:100%;">Lied speichern &amp; hochladen</button>
+          <div id="upload-status" class="status-msg"></div>
+        </form>
+      </details>
+
+      <!-- SUCHLEISTE -->
+      <div class="search-box">
+        <input type="text" id="search-input" placeholder="🔍 Nach Titel, Komponist oder Kategorie suchen..." />
+      </div>
+
+      <!-- LIEDERLISTE -->
+      <div id="songs-list"></div>
+    </div>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // HIER DEINE DREI WERTE AUS SUPABASE EINTRAGEN:
+    // =========================================================================
+    const SUPABASE_URL = "https://grvegqagmqouijvwjkhj.supabase.co/rest/v1/";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdydmVncWFnbXFvdWlqdndqa2hqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczOTc5MzksImV4cCI6MjExMjk3MzkzOX0.Qxi-0kpDGqYSWOe8Dde1HCfVXTs1Z4OoX_R0e5M0sYI";
+    const ADMIN_EMAIL = "dpfahl90@gmail.com";
+    // =========================================================================
+
+    const BUCKET_NAME = "chor-dateien";
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let allSongs = [];
+    let isAdmin = false;
+
+    const loginSection = document.getElementById("login-section");
+    const appSection = document.getElementById("app-section");
+    const adminSection = document.getElementById("admin-section");
+    const logoutBtn = document.getElementById("logout-btn");
+    const loginForm = document.getElementById("login-form");
+    const loginError = document.getElementById("login-error");
+    const addSongForm = document.getElementById("add-song-form");
+    const uploadStatus = document.getElementById("upload-status");
+    const saveSongBtn = document.getElementById("save-song-btn");
+    const searchInput = document.getElementById("search-input");
+    const songsList = document.getElementById("songs-list");
+
+    async function checkSession() {
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      handleAuthState(session);
+    }
+
+    function handleAuthState(session) {
+      if (session && session.user) {
+        loginSection.classList.add("hidden");
+        appSection.classList.remove("hidden");
+        logoutBtn.classList.remove("hidden");
+
+        isAdmin = (session.user.email || "").toLowerCase() === ADMIN_EMAIL.toLowerCase();
+        if (isAdmin) {
+          adminSection.classList.remove("hidden");
+        } else {
+          adminSection.classList.add("hidden");
+        }
+
+        loadSongs();
+      } else {
+        loginSection.classList.remove("hidden");
+        appSection.classList.add("hidden");
+        logoutBtn.classList.add("hidden");
+        adminSection.classList.add("hidden");
+        isAdmin = false;
+      }
+    }
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      loginError.textContent = "";
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) {
+        loginError.textContent = "Anmeldung fehlgeschlagen: Bitte E-Mail und Passwort prüfen.";
+      } else {
+        handleAuthState(data.session);
+      }
+    });
+
+    logoutBtn.addEventListener("click", async () => {
+      await supabaseClient.auth.signOut();
+      handleAuthState(null);
+    });
+
+    async function loadSongs() {
+      songsList.innerHTML = "<p>Lieder werden geladen...</p>";
+      const { data, error } = await supabaseClient
+        .from("lieder")
+        .select("*")
+        .order("titel", { ascending: true });
+
+      if (error) {
+        songsList.innerHTML = `<p class="error">Fehler beim Laden: ${error.message}</p>`;
+        return;
+      }
+
+      allSongs = data || [];
+      renderSongs(allSongs);
+    }
+
+    function renderSongs(songs) {
+      if (songs.length === 0) {
+        songsList.innerHTML = "<p style='color:var(--muted);'>Keine passenden Lieder gefunden.</p>";
+        return;
+      }
+
+      songsList.innerHTML = "";
+      songs.forEach((song) => {
+        const card = document.createElement("div");
+        card.className = "card";
+
+        const badgeHtml = song.kategorie ? `<span class="badge">${escapeHtml(song.kategorie)}</span>` : "";
+        const komponistHtml = song.komponist ? `<div class="song-meta">${escapeHtml(song.komponist)}</div>` : "";
+        const audioHtml = song.mp3_url
+          ? `<div style="font-size:0.85rem; font-weight:600; color:var(--muted);">🎵 Anfangstöne:</div><audio controls preload="none" src="${escapeHtml(song.mp3_url)}"></audio>`
+          : "";
+        const pdfBtnHtml = song.pdf_url
+          ? `<a href="${escapeHtml(song.pdf_url)}" target="_blank" rel="noopener" class="btn-pdf">📄 Noten öffnen (PDF)</a>`
+          : `<span style="color:var(--muted); font-size:0.85rem;">Keine PDF hinterlegt</span>`;
+
+        const deleteBtnHtml = isAdmin
+          ? `<button type="button" class="btn-delete" onclick="deleteSong(${song.id}, '${encodeURIComponent(song.pdf_url || "")}', '${encodeURIComponent(song.mp3_url || "")}')">🗑️ Löschen</button>`
+          : "";
+
+        card.innerHTML = `
+          <div class="song-header">
+            <h3 class="song-title">${escapeHtml(song.titel)}</h3>
+            ${badgeHtml}
+          </div>
+          ${komponistHtml}
+          ${audioHtml}
+          <div class="song-actions">
+            ${pdfBtnHtml}
+            ${deleteBtnHtml}
+          </div>
+        `;
+        songsList.appendChild(card);
+      });
+    }
+
+    searchInput.addEventListener("input", () => {
+      const term = searchInput.value.toLowerCase().trim();
+      const filtered = allSongs.filter((s) =>
+        (s.titel || "").toLowerCase().includes(term) ||
+        (s.komponist || "").toLowerCase().includes(term) ||
+        (s.kategorie || "").toLowerCase().includes(term)
+      );
+      renderSongs(filtered);
+    });
+
+    async function uploadFile(file, prefix) {
+      if (!file) return null;
+      const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const filePath = `${prefix}_${Date.now()}_${cleanName}`;
+
+      const { error } = await supabaseClient.storage
+        .from(BUCKET_NAME)
+        .upload(filePath, file);
+
+      if (error) throw error;
+
+      const { data } = supabaseClient.storage
+        .from(BUCKET_NAME)
+        .getPublicUrl(filePath);
+
+      return data.publicUrl;
+    }
+
+    addSongForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!isAdmin) return;
+
+      uploadStatus.className = "status-msg";
+      uploadStatus.textContent = "Dateien werden hochgeladen, bitte warten...";
+      saveSongBtn.disabled = true;
+
+      try {
+        const titel = document.getElementById("titel").value.trim();
+        const komponist = document.getElementById("komponist").value.trim();
+        const kategorie = document.getElementById("kategorie").value.trim();
+        const pdfFile = document.getElementById("pdf-file").files[0];
+        const mp3File = document.getElementById("mp3-file").files[0];
+
+        const pdfUrl = await uploadFile(pdfFile, "noten");
+        const mp3Url = await uploadFile(mp3File, "audio");
+
+        const { error } = await supabaseClient.from("lieder").insert([{
+          titel,
+          komponist: komponist || null,
+          kategorie: kategorie || null,
+          pdf_url: pdfUrl,
+          mp3_url: mp3Url
+        }]);
+
+        if (error) throw error;
+
+        uploadStatus.className = "status-msg success";
+        uploadStatus.textContent = "✅ Lied erfolgreich gespeichert!";
+        addSongForm.reset();
+        await loadSongs();
+      } catch (err) {
+        uploadStatus.className = "status-msg error";
+        uploadStatus.textContent = "Fehler: " + (err.message || "Speichern fehlgeschlagen.");
+      } finally {
+        saveSongBtn.disabled = false;
+      }
+    });
+
+    function extractStoragePath(publicUrl) {
+      if (!publicUrl) return null;
+      const marker = `/object/public/${BUCKET_NAME}/`;
+      const idx = publicUrl.indexOf(marker);
+      if (idx === -1) return null;
+      return decodeURIComponent(publicUrl.substring(idx + marker.length));
+    }
+
+    window.deleteSong = async function(id, encodedPdfUrl, encodedMp3Url) {
+      if (!isAdmin) return;
+      if (!confirm("Möchtest du dieses Lied samt Noten und MP3 wirklich endgültig löschen?")) return;
+
+      try {
+        const pdfUrl = decodeURIComponent(encodedPdfUrl);
+        const mp3Url = decodeURIComponent(encodedMp3Url);
+
+        const filesToRemove = [extractStoragePath(pdfUrl), extractStoragePath(mp3Url)].filter(Boolean);
+        if (filesToRemove.length > 0) {
+          await supabaseClient.storage.from(BUCKET_NAME).remove(filesToRemove);
+        }
+
+        const { error } = await supabaseClient.from("lieder").delete().eq("id", id);
+        if (error) throw error;
+
+        await loadSongs();
+      } catch (err) {
+        alert("Fehler beim Löschen: " + (err.message || "Unbekannter Fehler"));
+      }
+    };
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    checkSession();
+  </script>
+</body>
+</html>
