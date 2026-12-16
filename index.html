@@ -137,16 +137,55 @@
 
     .hidden { display: none !important; }
 
-    .search-box {
-      position: relative;
+    /* Suchleiste + Shuffle */
+    .search-row {
+      display: flex;
+      gap: 0.5rem;
       margin-bottom: 1rem;
+      align-items: stretch;
     }
 
-    .search-box input {
+    .search-row input {
       margin: 0;
+      flex: 1;
       padding-left: 1rem;
       box-shadow: 0 1px 3px rgba(0,0,0,0.06);
     }
+
+    .btn-shuffle {
+      background: #0f172a;
+      color: #fff;
+      white-space: nowrap;
+      padding: 0 1rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+
+    .btn-shuffle:hover { background: #334155; }
+
+    .shuffle-banner {
+      background: #fef3c7;
+      border: 1px solid #fcd34d;
+      color: #92400e;
+      padding: 0.65rem 1rem;
+      border-radius: 10px;
+      margin-bottom: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .btn-reset-shuffle {
+      background: #92400e;
+      color: #fff;
+      padding: 0.35rem 0.7rem;
+      font-size: 0.8rem;
+      border-radius: 6px;
+    }
+
+    .btn-reset-shuffle:hover { background: #78350f; }
 
     .song-header {
       display: flex;
@@ -236,7 +275,7 @@
       <p style="color:var(--muted); font-size:0.92rem;">Bitte melde dich mit den Vereins-Zugangsdaten an, um Noten und Anfangstöne abzurufen.</p>
       <form id="login-form">
         <label for="email">E-Mail</label>
-        <input type="email" id="email" placeholder="saengerbund1860@gmail.com" required />
+        <input type="email" id="email" placeholder="saenger@unser-chor.de" required />
 
         <label for="password">Passwort</label>
         <input type="password" id="password" placeholder="••••••••" required />
@@ -273,9 +312,16 @@
         </form>
       </details>
 
-      <!-- SUCHLEISTE -->
-      <div class="search-box">
+      <!-- SUCHLEISTE + SHUFFLE -->
+      <div class="search-row">
         <input type="text" id="search-input" placeholder="🔍 Nach Titel, Komponist oder Kategorie suchen..." />
+        <button type="button" id="shuffle-btn" class="btn-shuffle" title="Zufälliges Lied auswählen">🎲 Zufall</button>
+      </div>
+
+      <!-- HINWEIS BEI ZUFALLSAUSWAHL -->
+      <div id="shuffle-banner" class="shuffle-banner hidden">
+        <span>🎲 Zufällig ausgewähltes Lied</span>
+        <button type="button" id="reset-shuffle-btn" class="btn-reset-shuffle">Alle Lieder zeigen</button>
       </div>
 
       <!-- LIEDERLISTE -->
@@ -298,6 +344,7 @@
 
     let allSongs = [];
     let isAdmin = false;
+    let lastShuffledId = null;
 
     const loginSection = document.getElementById("login-section");
     const appSection = document.getElementById("app-section");
@@ -309,6 +356,9 @@
     const uploadStatus = document.getElementById("upload-status");
     const saveSongBtn = document.getElementById("save-song-btn");
     const searchInput = document.getElementById("search-input");
+    const shuffleBtn = document.getElementById("shuffle-btn");
+    const shuffleBanner = document.getElementById("shuffle-banner");
+    const resetShuffleBtn = document.getElementById("reset-shuffle-btn");
     const songsList = document.getElementById("songs-list");
 
     async function checkSession() {
@@ -347,7 +397,7 @@
 
       const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
       if (error) {
-        loginError.textContent = "Anmeldung fehlgeschlagen: Bitte E-Mail und Passwort prüfen.";
+        loginError.textContent = "Fehler: " + error.message;
       } else {
         handleAuthState(data.session);
       }
@@ -371,6 +421,7 @@
       }
 
       allSongs = data || [];
+      shuffleBanner.classList.add("hidden");
       renderSongs(allSongs);
     }
 
@@ -414,14 +465,42 @@
       });
     }
 
-    searchInput.addEventListener("input", () => {
+    function getFilteredSongs() {
       const term = searchInput.value.toLowerCase().trim();
-      const filtered = allSongs.filter((s) =>
+      return allSongs.filter((s) =>
         (s.titel || "").toLowerCase().includes(term) ||
         (s.komponist || "").toLowerCase().includes(term) ||
         (s.kategorie || "").toLowerCase().includes(term)
       );
-      renderSongs(filtered);
+    }
+
+    searchInput.addEventListener("input", () => {
+      shuffleBanner.classList.add("hidden");
+      lastShuffledId = null;
+      renderSongs(getFilteredSongs());
+    });
+
+    // Shuffle-Funktion: Wählt ein Zufallslied (berücksichtigt auch aktive Suchfilter, z. B. Kategorie)
+    shuffleBtn.addEventListener("click", () => {
+      const pool = getFilteredSongs();
+      if (pool.length === 0) return;
+
+      let candidates = pool;
+      if (pool.length > 1 && lastShuffledId !== null) {
+        candidates = pool.filter((s) => s.id !== lastShuffledId);
+      }
+
+      const randomSong = candidates[Math.floor(Math.random() * candidates.length)];
+      lastShuffledId = randomSong.id;
+
+      shuffleBanner.classList.remove("hidden");
+      renderSongs([randomSong]);
+    });
+
+    resetShuffleBtn.addEventListener("click", () => {
+      shuffleBanner.classList.add("hidden");
+      lastShuffledId = null;
+      renderSongs(getFilteredSongs());
     });
 
     async function uploadFile(file, prefix) {
