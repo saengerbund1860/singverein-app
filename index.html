@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Singverein – Noten &amp; Anfangstöne</title>
+  <title>Singverein – Noten &amp; Setlisten</title>
   <!-- Supabase JS Bibliothek -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
@@ -53,6 +53,39 @@
       padding: 1rem;
     }
 
+    /* Navigation Tabs */
+    .nav-tabs {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1.1rem;
+      background: #e2e8f0;
+      padding: 0.3rem;
+      border-radius: 10px;
+    }
+
+    .nav-tab {
+      flex: 1;
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      padding: 0.65rem 0.8rem;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .nav-tab:hover {
+      background: rgba(255,255,255,0.5);
+      color: var(--text);
+    }
+
+    .nav-tab.active {
+      background: #fff;
+      color: var(--primary);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
     .card {
       background: var(--card);
       border-radius: 12px;
@@ -65,7 +98,9 @@
     input[type="text"],
     input[type="email"],
     input[type="password"],
-    input[type="file"] {
+    input[type="date"],
+    input[type="file"],
+    select {
       width: 100%;
       padding: 0.7rem;
       margin: 0.35rem 0 0.85rem 0;
@@ -109,6 +144,13 @@
 
     .btn-outline:hover { background: rgba(255,255,255,0.28); }
 
+    .btn-secondary {
+      background: #e2e8f0;
+      color: var(--text);
+    }
+
+    .btn-secondary:hover { background: #cbd5e1; }
+
     .btn-pdf {
       text-decoration: none;
       background: #0f172a;
@@ -133,6 +175,11 @@
     .btn-delete:hover {
       background: var(--danger);
       color: #fff;
+    }
+
+    .btn-small {
+      padding: 0.35rem 0.6rem;
+      font-size: 0.82rem;
     }
 
     .hidden { display: none !important; }
@@ -201,6 +248,21 @@
       font-weight: 700;
     }
 
+    .song-number {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--primary);
+      color: #fff;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-right: 0.45rem;
+      flex-shrink: 0;
+    }
+
     .song-meta {
       font-size: 0.9rem;
       color: var(--muted);
@@ -250,6 +312,43 @@
 
     details.admin-panel summary::-webkit-details-marker { display: none; }
 
+    /* Setlisten-Builder */
+    .builder-list {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #fff;
+      padding: 0.5rem;
+      margin: 0.4rem 0 0.9rem 0;
+      min-height: 52px;
+    }
+
+    .builder-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.45rem 0.5rem;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.92rem;
+    }
+
+    .builder-item:last-child { border-bottom: none; }
+
+    .builder-controls {
+      display: flex;
+      gap: 0.25rem;
+      flex-shrink: 0;
+    }
+
+    .setlist-card {
+      cursor: pointer;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .setlist-card:hover {
+      box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+    }
+
     .status-msg {
       margin-top: 0.6rem;
       font-size: 0.9rem;
@@ -272,13 +371,13 @@
     <!-- 1. LOGIN-BEREICH -->
     <div id="login-section" class="card">
       <h2 style="margin-top:0;">Mitglieder-Login</h2>
-      <p style="color:var(--muted); font-size:0.92rem;">Bitte melde dich mit den Vereins-Zugangsdaten an, um Noten und Anfangstöne abzurufen.</p>
+      <p style="color:var(--muted); font-size:0.92rem;">Bitte melde dich mit deinem Benutzernamen (oder deiner Vereins-E-Mail) und dem Passwort an.</p>
       <form id="login-form">
-        <label for="email">E-Mail</label>
-        <input type="email" id="email" placeholder="saengerbund1860@gmail.com" required />
+        <label for="username">Benutzername</label>
+        <input type="text" id="username" placeholder="z. B. saenger oder admin" autocomplete="username" required />
 
         <label for="password">Passwort</label>
-        <input type="password" id="password" placeholder="••••••••" required />
+        <input type="password" id="password" placeholder="••••••••" autocomplete="current-password" required />
 
         <button type="submit" style="width:100%;">Anmelden</button>
         <div id="login-error" class="status-msg error"></div>
@@ -288,70 +387,135 @@
     <!-- 2. APP-BEREICH (NACH LOGIN) -->
     <div id="app-section" class="hidden">
 
-      <!-- ADMIN-BEREICH: NEUES LIED HINZUFÜGEN -->
-      <details id="admin-section" class="admin-panel hidden">
-        <summary>➕ Neues Lied hinzufügen (Admin)</summary>
-        <form id="add-song-form" style="margin-top:1rem;">
-          <label for="titel">Liedtitel / Anfangstext *</label>
-          <input type="text" id="titel" placeholder="z. B. Die Gedanken sind frei" required />
-
-          <label for="komponist">Komponist / Bearbeiter</label>
-          <input type="text" id="komponist" placeholder="z. B. Volksweise / Satz: M. Mustermann" />
-
-          <label for="kategorie">Kategorie / Programm</label>
-          <input type="text" id="kategorie" placeholder="z. B. Sommerkonzert, Volkslied, Kirchenmusik" />
-
-          <label for="pdf-file">Noten als PDF</label>
-          <input type="file" id="pdf-file" accept="application/pdf" />
-
-          <label for="mp3-file">Anfangstöne als MP3</label>
-          <input type="file" id="mp3-file" accept="audio/mpeg,audio/mp3,audio/*" />
-
-          <button type="submit" id="save-song-btn" style="width:100%;">Lied speichern &amp; hochladen</button>
-          <div id="upload-status" class="status-msg"></div>
-        </form>
-      </details>
-
-      <!-- SUCHLEISTE + SHUFFLE -->
-      <div class="search-row">
-        <input type="text" id="search-input" placeholder="🔍 Nach Titel, Text, Komponist oder Kategorie suchen..." />
-        <button type="button" id="shuffle-btn" class="btn-shuffle" title="Zufälliges Lied auswählen">🎲 Zufall</button>
+      <!-- NAVIGATION: ALLE LIEDER vs. SETLISTEN -->
+      <div class="nav-tabs">
+        <button type="button" id="tab-songs" class="nav-tab active">📚 Alle Lieder</button>
+        <button type="button" id="tab-setlists" class="nav-tab">🎤 Auftritts-Setlisten</button>
       </div>
 
-      <!-- HINWEIS BEI ZUFALLSAUSWAHL -->
-      <div id="shuffle-banner" class="shuffle-banner hidden">
-        <span>🎲 Zufällig ausgewähltes Lied</span>
-        <button type="button" id="reset-shuffle-btn" class="btn-reset-shuffle">Alle Lieder zeigen</button>
+      <!-- =============================================================== -->
+      <!-- ANSICHT A: ALLE LIEDER                                          -->
+      <!-- =============================================================== -->
+      <div id="view-songs">
+        <!-- ADMIN-BEREICH: NEUES LIED HINZUFÜGEN -->
+        <details id="admin-song-section" class="admin-panel hidden">
+          <summary>➕ Neues Lied hinzufügen (Admin)</summary>
+          <form id="add-song-form" style="margin-top:1rem;">
+            <label for="titel">Liedtitel / Anfangstext *</label>
+            <input type="text" id="titel" placeholder="z. B. Die Gedanken sind frei" required />
+
+            <label for="komponist">Komponist / Bearbeiter</label>
+            <input type="text" id="komponist" placeholder="z. B. Volksweise / Satz: M. Mustermann" />
+
+            <label for="kategorie">Kategorie / Programm</label>
+            <input type="text" id="kategorie" placeholder="z. B. Sommerkonzert, Volkslied, Kirchenmusik" />
+
+            <label for="pdf-file">Noten als PDF</label>
+            <input type="file" id="pdf-file" accept="application/pdf" />
+
+            <label for="mp3-file">Anfangstöne als MP3</label>
+            <input type="file" id="mp3-file" accept="audio/mpeg,audio/mp3,audio/*" />
+
+            <button type="submit" id="save-song-btn" style="width:100%;">Lied speichern &amp; hochladen</button>
+            <div id="upload-status" class="status-msg"></div>
+          </form>
+        </details>
+
+        <!-- SUCHLEISTE + SHUFFLE -->
+        <div class="search-row">
+          <input type="text" id="search-input" placeholder="🔍 Nach Titel, Text, Komponist oder Kategorie suchen..." />
+          <button type="button" id="shuffle-btn" class="btn-shuffle" title="Zufälliges Lied auswählen">🎲 Zufall</button>
+        </div>
+
+        <!-- HINWEIS BEI ZUFALLSAUSWAHL -->
+        <div id="shuffle-banner" class="shuffle-banner hidden">
+          <span>🎲 Zufällig ausgewähltes Lied</span>
+          <button type="button" id="reset-shuffle-btn" class="btn-reset-shuffle">Alle Lieder zeigen</button>
+        </div>
+
+        <!-- LIEDERLISTE -->
+        <div id="songs-list"></div>
       </div>
 
-      <!-- LIEDERLISTE -->
-      <div id="songs-list"></div>
+      <!-- =============================================================== -->
+      <!-- ANSICHT B: AUFTRITTS-SETLISTEN                                  -->
+      <!-- =============================================================== -->
+      <div id="view-setlists" class="hidden">
+
+        <!-- ADMIN-BEREICH: NEUE SETLISTE ERSTELLEN -->
+        <details id="admin-setlist-section" class="admin-panel hidden">
+          <summary>➕ Neue Auftritts-Setliste erstellen (Admin)</summary>
+          <form id="add-setlist-form" style="margin-top:1rem;">
+            <label for="setlist-name">Name des Auftritts *</label>
+            <input type="text" id="setlist-name" placeholder="z. B. Sommerkonzert Stadthalle" required />
+
+            <label for="setlist-date">Datum (optional)</label>
+            <input type="date" id="setlist-date" />
+
+            <label for="setlist-song-select">Lied zur Setliste hinzufügen</label>
+            <div style="display:flex; gap:0.5rem; align-items:center; margin-bottom:0.6rem;">
+              <select id="setlist-song-select" style="margin:0; flex:1;"></select>
+              <button type="button" id="add-to-setlist-btn" class="btn-secondary">+ Hinzufügen</button>
+            </div>
+
+            <label>Reihenfolge der Lieder:</label>
+            <div id="setlist-builder-list" class="builder-list">
+              <div style="color:var(--muted); font-size:0.88rem; padding:0.3rem;">Noch keine Lieder ausgewählt.</div>
+            </div>
+
+            <button type="submit" id="save-setlist-btn" style="width:100%;">Setliste speichern</button>
+            <div id="setlist-status" class="status-msg"></div>
+          </form>
+        </details>
+
+        <!-- ÜBERSICHT ALLER SETLISTEN -->
+        <div id="setlists-overview"></div>
+
+        <!-- DETAILANSICHT EINER AUSGEWÄHLTEN SETLISTE -->
+        <div id="setlist-detail" class="hidden">
+          <button type="button" id="back-to-setlists-btn" class="btn-secondary" style="margin-bottom:1rem;">← Zurück zu allen Setlisten</button>
+          <div id="setlist-detail-header" class="card" style="background:#f8fafc;"></div>
+          <div id="setlist-detail-songs"></div>
+        </div>
+
+      </div>
+
     </div>
 
   </div>
 
   <script>
     // =========================================================================
-    // HIER DEINE DREI WERTE AUS SUPABASE EINTRAGEN:
+    // HIER DEINE WERTE AUS SUPABASE EINTRAGEN:
     // =========================================================================
     const SUPABASE_URL = "https://grvegqagmqouijvwjkhj.supabase.co";
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdydmVncWFnbXFvdWlqdndqa2hqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczOTc5MzksImV4cCI6MjExMjk3MzkzOX0.Qxi-0kpDGqYSWOe8Dde1HCfVXTs1Z4OoX_R0e5M0sYI";
-    const ADMIN_EMAIL = "dpfahl90@gmail.com";
+    const ADMIN_EMAIL = "admin@singverein.local";
     // =========================================================================
 
     const BUCKET_NAME = "chor-dateien";
+    const LOGIN_DOMAIN = "@singverein.local";
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     let allSongs = [];
+    let allSetlists = [];
+    let builderSongIds = [];
     let isAdmin = false;
     let lastShuffledId = null;
 
+    // Elemente
     const loginSection = document.getElementById("login-section");
     const appSection = document.getElementById("app-section");
-    const adminSection = document.getElementById("admin-section");
     const logoutBtn = document.getElementById("logout-btn");
     const loginForm = document.getElementById("login-form");
     const loginError = document.getElementById("login-error");
+
+    const tabSongs = document.getElementById("tab-songs");
+    const tabSetlists = document.getElementById("tab-setlists");
+    const viewSongs = document.getElementById("view-songs");
+    const viewSetlists = document.getElementById("view-setlists");
+
+    const adminSongSection = document.getElementById("admin-song-section");
     const addSongForm = document.getElementById("add-song-form");
     const uploadStatus = document.getElementById("upload-status");
     const saveSongBtn = document.getElementById("save-song-btn");
@@ -360,6 +524,35 @@
     const shuffleBanner = document.getElementById("shuffle-banner");
     const resetShuffleBtn = document.getElementById("reset-shuffle-btn");
     const songsList = document.getElementById("songs-list");
+
+    const adminSetlistSection = document.getElementById("admin-setlist-section");
+    const addSetlistForm = document.getElementById("add-setlist-form");
+    const setlistSongSelect = document.getElementById("setlist-song-select");
+    const addToSetlistBtn = document.getElementById("add-to-setlist-btn");
+    const setlistBuilderList = document.getElementById("setlist-builder-list");
+    const saveSetlistBtn = document.getElementById("save-setlist-btn");
+    const setlistStatus = document.getElementById("setlist-status");
+    const setlistsOverview = document.getElementById("setlists-overview");
+    const setlistDetail = document.getElementById("setlist-detail");
+    const setlistDetailHeader = document.getElementById("setlist-detail-header");
+    const setlistDetailSongs = document.getElementById("setlist-detail-songs");
+    const backToSetlistsBtn = document.getElementById("back-to-setlists-btn");
+
+    // Tab-Wechsel
+    tabSongs.addEventListener("click", () => {
+      tabSongs.classList.add("active");
+      tabSetlists.classList.remove("active");
+      viewSongs.classList.remove("hidden");
+      viewSetlists.classList.add("hidden");
+    });
+
+    tabSetlists.addEventListener("click", () => {
+      tabSetlists.classList.add("active");
+      tabSongs.classList.remove("active");
+      viewSetlists.classList.remove("hidden");
+      viewSongs.classList.add("hidden");
+      showSetlistsOverview();
+    });
 
     async function checkSession() {
       const { data: { session } } = await supabaseClient.auth.getSession();
@@ -374,30 +567,42 @@
 
         isAdmin = (session.user.email || "").toLowerCase() === ADMIN_EMAIL.toLowerCase();
         if (isAdmin) {
-          adminSection.classList.remove("hidden");
+          adminSongSection.classList.remove("hidden");
+          adminSetlistSection.classList.remove("hidden");
         } else {
-          adminSection.classList.add("hidden");
+          adminSongSection.classList.add("hidden");
+          adminSetlistSection.classList.add("hidden");
         }
 
-        loadSongs();
+        loadAllData();
       } else {
         loginSection.classList.remove("hidden");
         appSection.classList.add("hidden");
         logoutBtn.classList.add("hidden");
-        adminSection.classList.add("hidden");
+        adminSongSection.classList.add("hidden");
+        adminSetlistSection.classList.add("hidden");
         isAdmin = false;
       }
     }
 
+    // Login mit Benutzername (hängt automatisch @singverein.local an, falls kein @ eingegeben wurde)
     loginForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       loginError.textContent = "";
-      const email = document.getElementById("email").value.trim();
+      let userInput = document.getElementById("username").value.trim().toLowerCase();
       const password = document.getElementById("password").value;
 
-      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (!userInput.includes("@")) {
+        userInput = userInput + LOGIN_DOMAIN;
+      }
+
+      const { data, error } = await supabaseClient.auth.signInWithPassword({
+        email: userInput,
+        password
+      });
+
       if (error) {
-        loginError.textContent = "Fehler: " + error.message;
+        loginError.textContent = "Anmeldung fehlgeschlagen: Benutzername oder Passwort falsch.";
       } else {
         handleAuthState(data.session);
       }
@@ -408,6 +613,14 @@
       handleAuthState(null);
     });
 
+    async function loadAllData() {
+      await loadSongs();
+      await loadSetlists();
+    }
+
+    // =========================================================================
+    // LIEDER LADEN & ANZEIGEN
+    // =========================================================================
     async function loadSongs() {
       songsList.innerHTML = "<p>Lieder werden geladen...</p>";
       const { data, error } = await supabaseClient
@@ -422,20 +635,22 @@
 
       allSongs = data || [];
       shuffleBanner.classList.add("hidden");
-      renderSongs(allSongs);
+      renderSongs(allSongs, songsList, false);
+      populateSongDropdown();
     }
 
-    function renderSongs(songs) {
+    function renderSongs(songs, targetContainer, isSetlistMode) {
       if (songs.length === 0) {
-        songsList.innerHTML = "<p style='color:var(--muted);'>Keine passenden Lieder gefunden.</p>";
+        targetContainer.innerHTML = "<p style='color:var(--muted);'>Keine Lieder vorhanden.</p>";
         return;
       }
 
-      songsList.innerHTML = "";
-      songs.forEach((song) => {
+      targetContainer.innerHTML = "";
+      songs.forEach((song, index) => {
         const card = document.createElement("div");
         card.className = "card";
 
+        const numberBadge = isSetlistMode ? `<span class="song-number">${index + 1}</span>` : "";
         const badgeHtml = song.kategorie ? `<span class="badge">${escapeHtml(song.kategorie)}</span>` : "";
         const komponistHtml = song.komponist ? `<div class="song-meta">${escapeHtml(song.komponist)}</div>` : "";
         const audioHtml = song.mp3_url
@@ -445,13 +660,13 @@
           ? `<a href="${escapeHtml(song.pdf_url)}" target="_blank" rel="noopener" class="btn-pdf">📄 Noten öffnen (PDF)</a>`
           : `<span style="color:var(--muted); font-size:0.85rem;">Keine PDF hinterlegt</span>`;
 
-        const deleteBtnHtml = isAdmin
+        const deleteBtnHtml = (isAdmin && !isSetlistMode)
           ? `<button type="button" class="btn-delete" onclick="deleteSong(${song.id}, '${encodeURIComponent(song.pdf_url || "")}', '${encodeURIComponent(song.mp3_url || "")}')">🗑️ Löschen</button>`
           : "";
 
         card.innerHTML = `
           <div class="song-header">
-            <h3 class="song-title">${escapeHtml(song.titel)}</h3>
+            <h3 class="song-title" style="display:flex; align-items:center;">${numberBadge}${escapeHtml(song.titel)}</h3>
             ${badgeHtml}
           </div>
           ${komponistHtml}
@@ -461,7 +676,7 @@
             ${deleteBtnHtml}
           </div>
         `;
-        songsList.appendChild(card);
+        targetContainer.appendChild(card);
       });
     }
 
@@ -477,10 +692,9 @@
     searchInput.addEventListener("input", () => {
       shuffleBanner.classList.add("hidden");
       lastShuffledId = null;
-      renderSongs(getFilteredSongs());
+      renderSongs(getFilteredSongs(), songsList, false);
     });
 
-    // Shuffle-Funktion: Wählt ein Zufallslied (berücksichtigt auch aktive Suchfilter, z. B. Kategorie)
     shuffleBtn.addEventListener("click", () => {
       const pool = getFilteredSongs();
       if (pool.length === 0) return;
@@ -494,13 +708,13 @@
       lastShuffledId = randomSong.id;
 
       shuffleBanner.classList.remove("hidden");
-      renderSongs([randomSong]);
+      renderSongs([randomSong], songsList, false);
     });
 
     resetShuffleBtn.addEventListener("click", () => {
       shuffleBanner.classList.add("hidden");
       lastShuffledId = null;
-      renderSongs(getFilteredSongs());
+      renderSongs(getFilteredSongs(), songsList, false);
     });
 
     async function uploadFile(file, prefix) {
@@ -585,7 +799,210 @@
         const { error } = await supabaseClient.from("lieder").delete().eq("id", id);
         if (error) throw error;
 
-        await loadSongs();
+        await loadAllData();
+      } catch (err) {
+        alert("Fehler beim Löschen: " + (err.message || "Unbekannter Fehler"));
+      }
+    };
+
+    // =========================================================================
+    // SETLISTEN-VERWALTUNG
+    // =========================================================================
+    function populateSongDropdown() {
+      setlistSongSelect.innerHTML = "";
+      if (allSongs.length === 0) {
+        const opt = document.createElement("option");
+        opt.textContent = "Zuerst Lieder anlegen...";
+        setlistSongSelect.appendChild(opt);
+        return;
+      }
+      allSongs.forEach((song) => {
+        const opt = document.createElement("option");
+        opt.value = song.id;
+        opt.textContent = song.titel + (song.komponist ? ` (${song.komponist})` : "");
+        setlistSongSelect.appendChild(opt);
+      });
+    }
+
+    addToSetlistBtn.addEventListener("click", () => {
+      const selectedId = Number(setlistSongSelect.value);
+      if (!selectedId) return;
+      builderSongIds.push(selectedId);
+      renderBuilderList();
+    });
+
+    function renderBuilderList() {
+      if (builderSongIds.length === 0) {
+        setlistBuilderList.innerHTML = `<div style="color:var(--muted); font-size:0.88rem; padding:0.3rem;">Noch keine Lieder ausgewählt.</div>`;
+        return;
+      }
+
+      setlistBuilderList.innerHTML = "";
+      builderSongIds.forEach((songId, idx) => {
+        const song = allSongs.find((s) => s.id === songId);
+        const title = song ? song.titel : `Lied #${songId}`;
+
+        const row = document.createElement("div");
+        row.className = "builder-item";
+        row.innerHTML = `
+          <span><strong>${idx + 1}.</strong> ${escapeHtml(title)}</span>
+          <div class="builder-controls">
+            <button type="button" class="btn-secondary btn-small" onclick="moveBuilderItem(${idx}, -1)" ${idx === 0 ? "disabled" : ""}>↑</button>
+            <button type="button" class="btn-secondary btn-small" onclick="moveBuilderItem(${idx}, 1)" ${idx === builderSongIds.length - 1 ? "disabled" : ""}>↓</button>
+            <button type="button" class="btn-delete btn-small" onclick="removeBuilderItem(${idx})">✕</button>
+          </div>
+        `;
+        setlistBuilderList.appendChild(row);
+      });
+    }
+
+    window.moveBuilderItem = function(idx, direction) {
+      const newIdx = idx + direction;
+      if (newIdx < 0 || newIdx >= builderSongIds.length) return;
+      const temp = builderSongIds[idx];
+      builderSongIds[idx] = builderSongIds[newIdx];
+      builderSongIds[newIdx] = temp;
+      renderBuilderList();
+    };
+
+    window.removeBuilderItem = function(idx) {
+      builderSongIds.splice(idx, 1);
+      renderBuilderList();
+    };
+
+    addSetlistForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!isAdmin) return;
+
+      if (builderSongIds.length === 0) {
+        setlistStatus.className = "status-msg error";
+        setlistStatus.textContent = "Bitte füge mindestens ein Lied zur Setliste hinzu.";
+        return;
+      }
+
+      setlistStatus.className = "status-msg";
+      setlistStatus.textContent = "Setliste wird gespeichert...";
+      saveSetlistBtn.disabled = true;
+
+      try {
+        const name = document.getElementById("setlist-name").value.trim();
+        const datum = document.getElementById("setlist-date").value || null;
+
+        const { error } = await supabaseClient.from("setlisten").insert([{
+          name,
+          datum,
+          lied_ids: builderSongIds
+        }]);
+
+        if (error) throw error;
+
+        setlistStatus.className = "status-msg success";
+        setlistStatus.textContent = "✅ Setliste erfolgreich gespeichert!";
+        addSetlistForm.reset();
+        builderSongIds = [];
+        renderBuilderList();
+        await loadSetlists();
+      } catch (err) {
+        setlistStatus.className = "status-msg error";
+        setlistStatus.textContent = "Fehler: " + (err.message || "Setliste konnte nicht gespeichert werden.");
+      } finally {
+        saveSetlistBtn.disabled = false;
+      }
+    });
+
+    async function loadSetlists() {
+      setlistsOverview.innerHTML = "<p>Setlisten werden geladen...</p>";
+      const { data, error } = await supabaseClient
+        .from("setlisten")
+        .select("*")
+        .order("datum", { ascending: true, nullsFirst: false });
+
+      if (error) {
+        setlistsOverview.innerHTML = `<p class="error">Fehler beim Laden der Setlisten: ${error.message}</p>`;
+        return;
+      }
+
+      allSetlists = data || [];
+      renderSetlistsOverview();
+    }
+
+    function formatDate(dateStr) {
+      if (!dateStr) return "";
+      const parts = dateStr.split("-");
+      if (parts.length !== 3) return dateStr;
+      return `${parts[2]}.${parts[1]}.${parts[0]}`;
+    }
+
+    function renderSetlistsOverview() {
+      if (allSetlists.length === 0) {
+        setlistsOverview.innerHTML = "<p style='color:var(--muted);'>Noch keine Auftritts-Setlisten angelegt.</p>";
+        return;
+      }
+
+      setlistsOverview.innerHTML = "";
+      allSetlists.forEach((sl) => {
+        const card = document.createElement("div");
+        card.className = "card setlist-card";
+
+        const songCount = Array.isArray(sl.lied_ids) ? sl.lied_ids.length : 0;
+        const dateBadge = sl.datum ? `<span class="badge">📅 ${escapeHtml(formatDate(sl.datum))}</span>` : "";
+
+        const deleteBtn = isAdmin
+          ? `<button type="button" class="btn-delete" onclick="event.stopPropagation(); deleteSetlist(${sl.id})">🗑️ Löschen</button>`
+          : "";
+
+        card.innerHTML = `
+          <div class="song-header">
+            <h3 class="song-title">🎤 ${escapeHtml(sl.name)}</h3>
+            ${dateBadge}
+          </div>
+          <div class="song-meta">${songCount} ${songCount === 1 ? "Lied" : "Lieder"} im Programm</div>
+          <div class="song-actions">
+            <span style="color:var(--primary); font-weight:600; font-size:0.9rem;">Programm öffnen →</span>
+            ${deleteBtn}
+          </div>
+        `;
+
+        card.addEventListener("click", () => openSetlistDetail(sl));
+        setlistsOverview.appendChild(card);
+      });
+    }
+
+    function openSetlistDetail(setlist) {
+      setlistsOverview.classList.add("hidden");
+      if (isAdmin) adminSetlistSection.classList.add("hidden");
+      setlistDetail.classList.remove("hidden");
+
+      const dateText = setlist.datum ? `📅 ${formatDate(setlist.datum)}` : "Kein Datum festgelegt";
+      setlistDetailHeader.innerHTML = `
+        <h2 style="margin:0 0 0.3rem 0;">🎤 ${escapeHtml(setlist.name)}</h2>
+        <div style="color:var(--muted); font-size:0.92rem;">${escapeHtml(dateText)}</div>
+      `;
+
+      const ids = Array.isArray(setlist.lied_ids) ? setlist.lied_ids : [];
+      const orderedSongs = ids
+        .map((id) => allSongs.find((s) => s.id === id))
+        .filter(Boolean);
+
+      renderSongs(orderedSongs, setlistDetailSongs, true);
+    }
+
+    function showSetlistsOverview() {
+      setlistDetail.classList.add("hidden");
+      setlistsOverview.classList.remove("hidden");
+      if (isAdmin) adminSetlistSection.classList.remove("hidden");
+    }
+
+    backToSetlistsBtn.addEventListener("click", showSetlistsOverview);
+
+    window.deleteSetlist = async function(id) {
+      if (!isAdmin) return;
+      if (!confirm("Möchtest du diese Setliste wirklich löschen? (Die einzelnen Lieder im Archiv bleiben erhalten.)")) return;
+
+      try {
+        const { error } = await supabaseClient.from("setlisten").delete().eq("id", id);
+        if (error) throw error;
+        await loadSetlists();
       } catch (err) {
         alert("Fehler beim Löschen: " + (err.message || "Unbekannter Fehler"));
       }
